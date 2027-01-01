@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import MapView, { type RouteInfo } from "../components/MapView";
+import LiquidSegmentedControl from "../components/LiquidSegmentedControl";
+import LiquidSlider from "../components/LiquidSlider";
 import {
   CATEGORIES, DEFAULT_POS, naverUrl, type Place, type Pos,
   directNaver, getJson, haversine, hasBranch, isChain, matchesCategory, placeKey, shuffle, storeAddress, storeName,
 } from "../lib/places";
-import { useGlass, useTheme, type ThemeMode } from "../lib/theme";
+import { useGlass, useTheme } from "../lib/theme";
 
 type PlacesRes = { elements: Place[]; source: string };
 type Result = { place: Place; minutes: number; km: number; route: RouteInfo | null };
@@ -224,20 +226,21 @@ export default function Home() {
           <div className="spacer" />
           <button className="btn iconbtn" onClick={() => setSettings(v => !v)} aria-label="설정" aria-haspopup="dialog" aria-expanded={settings} title="설정"><Settings size={20} aria-hidden /></button>
         </header>
-        {settings && (
-          <div className="pop glass" role="dialog" aria-label="설정" ref={popRef}>
+        <div className={`pop glass${settings ? "" : " closed"}`} role="dialog" aria-label="설정" aria-hidden={!settings} inert={!settings || undefined} ref={popRef}>
             <h2>설정</h2>
             <div>
               <span className="label" id="thl">화면 모드</span>
-              <div className="seg" role="group" aria-labelledby="thl" style={{ marginTop: 10 }}>
-                {([["light", "라이트"], ["dark", "다크"], ["system", "시스템"]] as [ThemeMode, string][]).map(([m, label]) => (
-                  <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>
-                ))}
-              </div>
+              <LiquidSegmentedControl
+                ariaLabelledBy="thl"
+                style={{ marginTop: 10 }}
+                value={mode}
+                onChange={setMode}
+                options={[["light", "라이트"], ["dark", "다크"], ["system", "시스템"]] as const}
+              />
             </div>
             <div>
               <div className="line"><label htmlFor="glass">Liquid Glass 설정</label><output style={{ fontSize: 18 }}>{glass}%</output></div>
-              <input id="glass" type="range" min={0} max={100} value={glass} onChange={e => setGlass(Number(e.target.value))} />
+              <LiquidSlider id="glass" min={0} max={100} value={glass} onChange={setGlass} />
               <div className="ticks"><span>Solid</span><span>Liquid</span></div>
             </div>
             <div>
@@ -259,7 +262,6 @@ export default function Home() {
               )}
             </div>
           </div>
-        )}
       </div>
 
       <main className="stage" ref={stageRef}>
@@ -270,7 +272,7 @@ export default function Home() {
             <div className="line mhide"><label htmlFor="minutes">최대 이동시간</label><output>{minutes === 60 ? "1시간" : `${minutes}분`}</output></div>
             <div className="sl">
               <span className="bubble" style={{ left: `calc(${((minutes - 5) / 55) * 100}% + ${8 - ((minutes - 5) / 55) * 16}px)` }}>{minutes === 60 ? "1시간" : `${minutes}분`}</span>
-              <input id="minutes" aria-label="최대 이동시간" type="range" min={5} max={60} step={1} value={minutes} onChange={e => { setMinutes(Number(e.target.value)); }} />
+              <LiquidSlider id="minutes" ariaLabel="최대 이동시간" min={5} max={60} step={1} value={minutes} onChange={setMinutes} />
             </div>
             <div className="ticks"><span>5분</span><span>30분</span><span>1시간</span></div>
             <p className="note">자동차 기준 예상 시간이에요. 신호·혼잡을 감안해 보정했지만 실시간 교통은 반영하지 않아요.</p>
@@ -297,7 +299,7 @@ export default function Home() {
           </div>
         </aside>
 
-        <div className="badge glass ui-fade">{result ? `약 ${result.minutes}분 · ${result.km.toFixed(1)}km` : "출발 위치"}</div>
+        <div className="badge glass ui-fade"><span>{result ? `약 ${result.minutes}분 · ${result.km.toFixed(1)}km` : "출발 위치"}</span></div>
 
         <section className={`result glass ui-fade ${result ? "has" : ""}`} aria-live="polite">
           {result ? <ResultCard r={result} /> : (
