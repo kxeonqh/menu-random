@@ -4,6 +4,23 @@ export type ThemeMode = "light" | "dark" | "system";
 const read = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* 저장 불가 환경 */ } };
 
+export const GLASS_EVENT = "liquid-glass-change";
+
+export function readGlassLevel(): number {
+  const raw = read("menu-glass", "55");
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 55;
+}
+
+export function applyGlassLevel(level: number) {
+  const clamped = Math.min(100, Math.max(0, Math.round(level)));
+  const t = clamped / 100;
+  const root = document.documentElement;
+  root.style.setProperty("--glass-t", t.toFixed(3));
+  root.dataset.glass = clamped === 0 ? "solid" : "liquid";
+  window.dispatchEvent(new CustomEvent<number>(GLASS_EVENT, { detail: clamped }));
+}
+
 export function useTheme() {
   const [mode, setModeState] = useState<ThemeMode>(() => {
     const v = read("menu-theme", "system");
@@ -19,9 +36,16 @@ export function useTheme() {
   return { mode, setMode: (m: ThemeMode) => { write("menu-theme", m); setModeState(m); } };
 }
 
-// 0 = 불투명, 100 = 가장 투명
+// 0 = Solid(불투명), 100 = Liquid(가장 투명하고 굴절·광택이 강한 유리)
 export function useGlass() {
-  const [glass, setGlassState] = useState(() => Number(read("menu-glass2", "30")));
-  useEffect(() => { document.documentElement.style.setProperty("--glass-t", String(0.5 + glass / 200)); }, [glass]);
-  return { glass, setGlass: (v: number) => { write("menu-glass2", String(v)); setGlassState(v); } };
+  const [glass, setGlassState] = useState<number>(readGlassLevel);
+  useEffect(() => { applyGlassLevel(glass); }, [glass]);
+  return {
+    glass,
+    setGlass: (v: number) => {
+      const clamped = Math.min(100, Math.max(0, Math.round(v)));
+      write("menu-glass", String(clamped));
+      setGlassState(clamped);
+    },
+  };
 }
